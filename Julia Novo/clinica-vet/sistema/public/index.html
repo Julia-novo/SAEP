@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Clínica Veterinária</title>
+   <style>
+    * { box-sizing: border-box; }
+    body {
+        font-family: 'Segoe UI', Arial, sans-serif;
+        padding: 24px;
+        background: #eef3f8;
+        color: #1e293b;
+        max-width: 900px;
+        margin: 0 auto;
+    }
+    h1 { text-align: center; font-size: 28px; margin-bottom: 24px; color: #1f4e79; }
+    h2 { font-size: 18px; margin: 0 0 12px 0; color: #1f4e79; }
+    .card {
+        background: #fff;
+        padding: 20px;
+        border-radius: 20px;
+        margin-bottom: 18px;
+        box-shadow: 0 4px 14px rgba(0,0,0,0.06);
+        border: 1px solid #e2e8f0;
+    }
+    #login { max-width: 420px; margin: 40px auto; text-align: center; }
+    #login input { width: 100%; }
+    input, select {
+        padding: 11px 14px;
+        margin: 5px 0;
+        border: 1.5px solid #dbe4ee;
+        border-radius: 12px;
+        outline: none;
+        font-size: 14px;
+        background: #f8fafc;
+        width: auto;
+    }
+    input:focus, select:focus { border-color: #1f4e79; background: #fff; }
+    button {
+        padding: 11px 18px;
+        margin: 5px 0;
+        background: #1f4e79;
+        color: #fff;
+        border: 0;
+        border-radius: 12px;
+        cursor: pointer;
+        font-weight: 600;
+        font-size: 14px;
+        transition: 0.2s;
+    }
+    button:hover { background: #163a5e; transform: translateY(-1px); }
+    table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 14px; }
+    td, th { border-bottom: 1px solid #e2e8f0; padding: 10px 12px; text-align: left; font-size: 14px; }
+    th { background: #f1f5f9; color: #1f4e79; }
+    tr:last-child td { border-bottom: 0; }
+    table input { padding: 7px 10px; border-radius: 10px; }
+    #msgLogin { color: #dc2626; font-weight: 600; min-height: 20px; }
+</style>
+</head>
+<body>
+    <h1>🐾 Clínica Veterinária</h1>
+    <div id="login" class="card">
+        <h2>Login</h2>
+        <input id="email" placeholder="email" value="ana@clinica.com">
+        <input id="senha" type="password" placeholder="senha" value="123456">
+        <button onclick="login()">Entrar</button>
+        <p id="msgLogin"></p>
+    </div>
+
+    <div id="sistema" style="display:none">
+        <div class="card">
+            <h2>Buscar Tutor</h2><input id="busca" placeholder="Digite nome ou CPF"><button onclick="carregarTutores()">Confirmar Busca</button>
+        </div>
+        <div class="card">
+            <h2>Cadastrar Tutor</h2><input id="tNome" placeholder="Nome"><input id="tCpf" placeholder="CPF"><input id="tTel" placeholder="Telefone"><input id="tEmail" placeholder="Email"><button onclick="salvarTutor()">Salvar Tutor</button>
+        </div>
+        <div class="card">
+            <h2>Tutores</h2>
+            <div id="listaTutores"></div>
+        </div>
+        <div class="card">
+            <h2>Cadastrar Pet</h2><select id="pTutor"></select><input id="pNome" placeholder="Nome do pet"><input id="pEspecie" placeholder="Espécie"><input id="pRaca" placeholder="Raça"><input id="pIdade" type="number" placeholder="Idade"><button onclick="salvarPet()">Salvar Pet</button>
+        </div>
+        <div class="card">
+            <h2>Agendamentos - Ordenado por Data</h2><select id="aPet"></select><input id="aData" type="datetime-local"><input id="aDesc" placeholder="Descrição"><button onclick="salvarAgendamento()">Agendar</button>
+            <div id="listaAg"></div>
+        </div>
+    </div>
+
+    <script>
+        const API = 'http://localhost:3000';
+        let tutoresGlobal = [];
+        async function login() {
+            const email = document.getElementById('email').value;
+            const senha = document.getElementById('senha').value;
+            try {
+                const r = await fetch(API + '/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, senha }) });
+                const d = await r.json();
+                if (r.ok) { document.getElementById('login').style.display = 'none'; document.getElementById('sistema').style.display = 'block'; carregarTudo(); }
+                else document.getElementById('msgLogin').innerText = d.erro || 'Erro no login';
+            } catch (e) { document.getElementById('msgLogin').innerText = 'Servidor 3000 não está rodando. Rode: cd clinica-vet e npm run dev'; }
+        }
+        async function carregarTudo() { carregarTutores(); carregarAgendamentos(); }
+        async function carregarTutores() {
+            const busca = document.getElementById('busca').value;
+            const r = await fetch(API + '/tutores?busca=' + encodeURIComponent(busca)); tutoresGlobal = await r.json();
+            document.getElementById('pTutor').innerHTML = tutoresGlobal.map(t => `<option value="${t.id_tutor}">${t.nome}</option>`).join('');
+            const pets = await (await fetch(API + '/pets')).json();
+            document.getElementById('aPet').innerHTML = pets.map(p => `<option value="${p.id_pet}" data-tutor="${p.id_tutor}">${p.nome} - ${p.tutor ? p.tutor.nome : ''}</option>`).join('');
+            document.getElementById('listaTutores').innerHTML = `<table><tr><th>Nome</th><th>CPF</th><th>Telefone</th><th>Pets</th><th>Ação</th></tr>${tutoresGlobal.map(t => `<tr><td><input value="${t.nome}" id="n${t.id_tutor}"></td><td>${t.cpf}</td><td><input value="${t.telefone || ''}" id="tel${t.id_tutor}"></td><td>${(t.pets || []).map(p => p.nome).join(', ')}</td><td><button onclick="editarTutor(${t.id_tutor})">Salvar Edição</button></td></tr>`).join('')}</table>`;
+        }
+        async function salvarTutor() { await fetch(API + '/tutores', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: document.getElementById('tNome').value, cpf: document.getElementById('tCpf').value, telefone: document.getElementById('tTel').value, email: document.getElementById('tEmail').value }) }); carregarTutores(); alert('Tutor salvo!'); }
+        async function editarTutor(id) { await fetch(API + '/tutores/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nome: document.getElementById('n' + id).value, telefone: document.getElementById('tel' + id).value }) }); alert('Tutor atualizado!'); carregarTutores(); }
+        async function salvarPet() { await fetch(API + '/pets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_tutor: parseInt(document.getElementById('pTutor').value), nome: document.getElementById('pNome').value, especie: document.getElementById('pEspecie').value, raca: document.getElementById('pRaca').value, idade: parseInt(document.getElementById('pIdade').value) }) }); alert('Pet cadastrado!'); carregarTutores(); }
+        async function carregarAgendamentos() { const r = await fetch(API + '/agendamentos'); const lista = await r.json(); document.getElementById('listaAg').innerHTML = `<table><tr><th>Data</th><th>Pet</th><th>Tutor</th><th>Descrição</th><th>Nova Data</th></tr>${lista.map(a => `<tr><td>${new Date(a.data_agendamento).toLocaleString('pt-BR')}</td><td>${a.pet ? a.pet.nome : ''}</td><td>${a.tutor ? a.tutor.nome : (a.pet && a.pet.tutor ? a.pet.tutor.nome : '')}</td><td>${a.descricao || ''}</td><td><input type="datetime-local" id="d${a.id_agendamento}"><button onclick="atualizarData(${a.id_agendamento})">Atualizar</button></td></tr>`).join('')}</table>`; }
+        async function salvarAgendamento() { const sel = document.getElementById('aPet'); const opt = sel.options[sel.selectedIndex]; await fetch(API + '/agendamentos', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id_pet: parseInt(sel.value), id_tutor: parseInt(opt.dataset.tutor), data_agendamento: document.getElementById('aData').value, descricao: document.getElementById('aDesc').value }) }); carregarAgendamentos(); alert('Agendado!'); }
+        async function atualizarData(id) { await fetch(API + '/agendamentos/' + id, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data_agendamento: document.getElementById('d' + id).value, status: 'Agendado' }) }); carregarAgendamentos(); alert('Data atualizada!'); }
+    </script>
+</body>
+</html>
